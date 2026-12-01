@@ -292,7 +292,7 @@ assert(itemContainer.innerHTML.includes('value="Kitchen" selected') && itemConta
   "Quotation: Installation Location offers preset choices");
 assert(itemContainer.innerHTML.includes('data-field="installationLocation" value="Kitchen"'),
   "Quotation: preset locations remain directly editable");
-assert(["Master", "Bedroom 1", "Bedroom 4", "Bathroom 1", "Bathroom 4", "Yard", "1ft Room", "2ft Room"].every((location) => itemContainer.innerHTML.includes(`value="${location}"`)),
+assert(["Master", "Bedroom 1", "Bedroom 4", "Bathroom 1", "Bathroom 4", "Yard", "Main Door", "Back Door", "1ft Room", "1ft Left Room", "1ft Right Room", "2ft Room", "2ft Left Room", "2ft Right Room", "3ft Left Room", "3ft Right Room"].every((location) => itemContainer.innerHTML.includes(`value="${location}"`)),
   "Quotation: requested room and numbered bathroom choices are available");
 state.currentQuote.items[0].installationLocation = "Customer's staircase";
 renderItemCards();

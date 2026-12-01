@@ -57,7 +57,10 @@ const quotationArchiveStatuses = new Set(["quoted", "follow_up", "lost"]);
 const installationLocations = [
   "Living", "Dining Room", "Master", "Bedroom", "Bedroom 1", "Bedroom 2", "Bedroom 3", "Bedroom 4",
   "Kitchen", "Bathroom", "Bathroom 1", "Bathroom 2", "Bathroom 3", "Bathroom 4",
-  "Balcony", "Yard", "1ft Room", "2ft Room"
+  "Balcony", "Yard", "Main Door", "Back Door",
+  "1ft Room", "1ft Left Room", "1ft Right Room",
+  "2ft Room", "2ft Left Room", "2ft Right Room",
+  "3ft Left Room", "3ft Right Room"
 ];
 let activeQuotationTab = "quoted";
 let quotationSearch = "";
