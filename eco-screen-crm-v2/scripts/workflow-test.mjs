@@ -3164,6 +3164,30 @@ const rollbackResult = await duplicateQuotation(duplicateSource.id, {}, {
 });
 assert(!rollbackResult.ok && JSON.stringify(state.quotations) === beforeRollback, "AC8: local save failure must roll back the complete duplicate transaction before cloud sync");
 
+let cloudFallbackNotified = false;
+const cloudFallbackResult = await duplicateQuotation(duplicateSource.id, {}, {
+  quoteNumber: "ESQ-2026-0101",
+  idFactory: () => "quote-cloud-only-duplicate",
+  saveLocal: () => ({ ok: false, reason: "Browser storage full" }),
+  allowCloudFallback: true,
+  onLocalSaveFailed: () => { cloudFallbackNotified = true; },
+  syncCloud: async () => ({ ok: true, data: structuredClone(state.quotations) })
+});
+assert(cloudFallbackResult.ok && cloudFallbackResult.cloudOk && cloudFallbackResult.localSaved === false
+  && cloudFallbackNotified && state.currentQuote.id === "quote-cloud-only-duplicate"
+  && state.quotations.some((quote) => quote.id === duplicateSource.id),
+"AC8: full browser storage must allow a cloud-confirmed duplicate without changing the source");
+const beforeRejectedCloudFallback = JSON.stringify(state.quotations);
+const rejectedCloudFallback = await duplicateQuotation(duplicateSource.id, {}, {
+  quoteNumber: "ESQ-2026-0102",
+  idFactory: () => "quote-unconfirmed-cloud-duplicate",
+  saveLocal: () => ({ ok: false, reason: "Browser storage full" }),
+  allowCloudFallback: true,
+  syncCloud: async () => ({ ok: true, data: [] })
+});
+assert(!rejectedCloudFallback.ok && JSON.stringify(state.quotations) === beforeRejectedCloudFallback,
+"AC8: cloud fallback must roll back when the new stable ID is absent from the cloud response");
+
 resetWorkflowState();
 state.currentUser = { userId: "boss-quotation-archive", username: "boss-quotation-archive", name: "Boss Archive", role: "Boss", active: true };
 state.role = "Boss";

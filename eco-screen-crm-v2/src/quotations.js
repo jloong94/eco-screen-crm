@@ -593,6 +593,7 @@ export async function duplicateQuotation(sourceQuotationId, values = {}, options
 
   const previousQuotations = state.quotations;
   const previousCurrentQuote = state.currentQuote;
+  const syncCloud = options.syncCloud || (() => syncCollectionNow("quotations"));
   let duplicate;
   let localCacheFull = false;
   try {
@@ -600,6 +601,27 @@ export async function duplicateQuotation(sourceQuotationId, values = {}, options
     state.quotations = [duplicate, ...state.quotations];
     const localSave = await Promise.resolve((options.saveLocal || persistQuotationStatusLocally)());
     if (!localSave?.ok) {
+      if (!options.saveLocal || options.allowCloudFallback === true) {
+        try {
+          options.onLocalSaveFailed?.(localSave);
+          const cloudSync = await syncCloud();
+          if (cloudSync?.ok && cloudSync.data?.some((row) => String(row.id || "") === duplicate.id)) {
+            state.currentQuote = cloneValue(duplicate);
+            return {
+              ok: true, quotation: duplicate, cloudOk: true, localOnly: false,
+              localSaved: false, localCacheFull: true,
+              message: `Quotation duplicated as ${duplicate.quoteNumber} in cloud. Browser cache is full; refresh to reload it.`
+            };
+          }
+          state.quotations = previousQuotations;
+          state.currentQuote = previousCurrentQuote;
+          return { ok: false, message: `Duplicate Quotation was rolled back: browser storage failed; cloud sync failed: ${cloudSync?.reason || "New quotation was not confirmed in cloud."}` };
+        } catch (cloudError) {
+          state.quotations = previousQuotations;
+          state.currentQuote = previousCurrentQuote;
+          return { ok: false, message: `Duplicate Quotation was rolled back: browser storage failed; cloud sync failed: ${cloudError.message || "Unknown error"}` };
+        }
+      }
       state.quotations = previousQuotations;
       state.currentQuote = previousCurrentQuote;
       return { ok: false, message: `Duplicate Quotation was rolled back: ${localSave?.reason || "Local save failed."}` };
@@ -615,7 +637,7 @@ export async function duplicateQuotation(sourceQuotationId, values = {}, options
   }
 
   try {
-    const cloudSync = await (options.syncCloud || (() => syncCollectionNow("quotations")))();
+    const cloudSync = await syncCloud();
     const localOnly = cloudSync?.reason === "Local Mode Only";
     const cloudOk = Boolean(cloudSync?.ok);
     const message = cloudOk
@@ -927,6 +949,9 @@ function openDuplicateQuotationDialog(sourceQuotationId) {
     }, {
       onLocalSaved: (duplicate, localSave) => {
         status.textContent = `${t("Quotation")} ${duplicate.quoteNumber} ${t("saved locally. Syncing cloud...")}${localSave.cacheFull ? " Browser cache is full; a recovery copy is retained." : ""}`;
+      },
+      onLocalSaveFailed: () => {
+        status.textContent = t("Browser storage is full. Saving duplicate to cloud...");
       }
     });
     if (!result.ok) {
@@ -938,7 +963,7 @@ function openDuplicateQuotationDialog(sourceQuotationId) {
     activeQuotationTab = "quoted";
     dialog.close();
     renderQuotationForm();
-    setSaveStatus(`${result.message}${result.localCacheFull ? " Browser cache is full; a recovery copy is retained." : ""}`, result.localCacheFull || result.cloudOk === false && !result.localOnly ? "warning" : "success");
+    setSaveStatus(`${result.message}${result.localCacheFull && result.localSaved !== false ? " Browser cache is full; a recovery copy is retained." : ""}`, result.localCacheFull || result.cloudOk === false && !result.localOnly ? "warning" : "success");
   });
   if (typeof dialog.showModal === "function") dialog.showModal();
   else dialog.setAttribute("open", "");
