@@ -64,7 +64,6 @@ const installationLocations = [
 ];
 let activeQuotationTab = "quoted";
 let quotationSearch = "";
-let quotationSearchTimer = null;
 
 const copiedItemFields = [
   "productId", "productName", "category", "calculationType", "minimumSqft",
@@ -733,17 +732,9 @@ export function renderQuotationList() {
   `;
   const searchInput = list.querySelector("[data-quotation-search]");
   const applyQuotationSearch = () => {
-    clearTimeout(quotationSearchTimer);
     quotationSearch = String(searchInput?.value || "");
     renderQuotationList();
   };
-  searchInput?.addEventListener("input", () => {
-    quotationSearch = searchInput.value;
-    clearTimeout(quotationSearchTimer);
-    quotationSearchTimer = setTimeout(() => {
-      if (searchInput.isConnected) renderQuotationList();
-    }, 250);
-  });
   searchInput?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -751,13 +742,11 @@ export function renderQuotationList() {
   });
   list.querySelector('[data-quotation-search-action="search"]')?.addEventListener("click", applyQuotationSearch);
   list.querySelector('[data-quotation-search-action="clear"]')?.addEventListener("click", () => {
-    clearTimeout(quotationSearchTimer);
     quotationSearch = "";
     renderQuotationList();
   });
   list.querySelectorAll("[data-quotation-tab]").forEach((button) => {
     button.addEventListener("click", () => {
-      clearTimeout(quotationSearchTimer);
       activeQuotationTab = visibleTabs.includes(button.dataset.quotationTab) ? button.dataset.quotationTab : "quoted";
       quotationSearch = "";
       renderQuotationList();
