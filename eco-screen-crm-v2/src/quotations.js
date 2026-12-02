@@ -64,6 +64,7 @@ const installationLocations = [
 ];
 let activeQuotationTab = "quoted";
 let quotationSearch = "";
+let quotationSearchTimer = null;
 
 const copiedItemFields = [
   "productId", "productName", "category", "calculationType", "minimumSqft",
@@ -594,16 +595,20 @@ export async function duplicateQuotation(sourceQuotationId, values = {}, options
   const previousQuotations = state.quotations;
   const previousCurrentQuote = state.currentQuote;
   let duplicate;
+  let localCacheFull = false;
   try {
     duplicate = buildDuplicateQuotation(source, values, options);
     state.quotations = [duplicate, ...state.quotations];
-    const localSave = await Promise.resolve((options.saveLocal || persistQuotationsLocally)());
+    const localSave = await Promise.resolve((options.saveLocal || persistQuotationStatusLocally)());
     if (!localSave?.ok) {
       state.quotations = previousQuotations;
       state.currentQuote = previousCurrentQuote;
       return { ok: false, message: `Duplicate Quotation was rolled back: ${localSave?.reason || "Local save failed."}` };
     }
+    localCacheFull = Boolean(localSave.cacheFull);
     state.currentQuote = cloneValue(duplicate);
+    try { options.onLocalSaved?.(duplicate, localSave); }
+    catch (error) { console.error("Duplicate Quotation status update failed", error); }
   } catch (error) {
     state.quotations = previousQuotations;
     state.currentQuote = previousCurrentQuote;
@@ -619,13 +624,14 @@ export async function duplicateQuotation(sourceQuotationId, values = {}, options
       : localOnly
         ? `Quotation duplicated locally as ${duplicate.quoteNumber}.`
         : `Quotation duplicated locally as ${duplicate.quoteNumber}, but cloud sync failed: ${cloudSync?.reason || "Unknown error"}`;
-    return { ok: true, quotation: duplicate, cloudOk, localOnly, message };
+    return { ok: true, quotation: duplicate, cloudOk, localOnly, localCacheFull, message };
   } catch (error) {
     return {
       ok: true,
       quotation: duplicate,
       cloudOk: false,
       localOnly: false,
+      localCacheFull,
       message: `Quotation duplicated locally as ${duplicate.quoteNumber}, but cloud sync failed: ${error.message || "Unknown error"}`
     };
   }
@@ -727,15 +733,16 @@ export function renderQuotationList() {
   `;
   const searchInput = list.querySelector("[data-quotation-search]");
   const applyQuotationSearch = () => {
+    clearTimeout(quotationSearchTimer);
     quotationSearch = String(searchInput?.value || "");
     renderQuotationList();
   };
   searchInput?.addEventListener("input", () => {
     quotationSearch = searchInput.value;
-    renderQuotationList();
-    const nextInput = list.querySelector("[data-quotation-search]");
-    nextInput?.focus();
-    nextInput?.setSelectionRange?.(nextInput.value.length, nextInput.value.length);
+    clearTimeout(quotationSearchTimer);
+    quotationSearchTimer = setTimeout(() => {
+      if (searchInput.isConnected) renderQuotationList();
+    }, 250);
   });
   searchInput?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
@@ -744,11 +751,13 @@ export function renderQuotationList() {
   });
   list.querySelector('[data-quotation-search-action="search"]')?.addEventListener("click", applyQuotationSearch);
   list.querySelector('[data-quotation-search-action="clear"]')?.addEventListener("click", () => {
+    clearTimeout(quotationSearchTimer);
     quotationSearch = "";
     renderQuotationList();
   });
   list.querySelectorAll("[data-quotation-tab]").forEach((button) => {
     button.addEventListener("click", () => {
+      clearTimeout(quotationSearchTimer);
       activeQuotationTab = visibleTabs.includes(button.dataset.quotationTab) ? button.dataset.quotationTab : "quoted";
       quotationSearch = "";
       renderQuotationList();
@@ -917,6 +926,7 @@ function openDuplicateQuotationDialog(sourceQuotationId) {
     const status = form.querySelector("[data-duplicate-quotation-status]");
     submit.disabled = true;
     status.textContent = t("Saving duplicate locally...");
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const result = await duplicateQuotation(sourceId, {
       customerName: form.elements.customerName.value,
       phone: form.elements.phone.value,
@@ -925,6 +935,10 @@ function openDuplicateQuotationDialog(sourceQuotationId) {
       copyItems: form.elements.copyItems.checked,
       copyPrices: form.elements.copyPrices.checked,
       copyRemarks: form.elements.copyRemarks.checked
+    }, {
+      onLocalSaved: (duplicate, localSave) => {
+        status.textContent = `${t("Quotation")} ${duplicate.quoteNumber} ${t("saved locally. Syncing cloud...")}${localSave.cacheFull ? " Browser cache is full; a recovery copy is retained." : ""}`;
+      }
     });
     if (!result.ok) {
       status.textContent = t(result.message);
@@ -935,7 +949,7 @@ function openDuplicateQuotationDialog(sourceQuotationId) {
     activeQuotationTab = "quoted";
     dialog.close();
     renderQuotationForm();
-    setSaveStatus(result.message, result.cloudOk === false && !result.localOnly ? "warning" : "success");
+    setSaveStatus(`${result.message}${result.localCacheFull ? " Browser cache is full; a recovery copy is retained." : ""}`, result.localCacheFull || result.cloudOk === false && !result.localOnly ? "warning" : "success");
   });
   if (typeof dialog.showModal === "function") dialog.showModal();
   else dialog.setAttribute("open", "");

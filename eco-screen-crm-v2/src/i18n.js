@@ -247,6 +247,7 @@ const zh = {
   "Copy prices": "复制价格",
   "Copy remarks": "复制备注",
   "Saving duplicate locally...": "正在本机保存复制报价...",
+  "saved locally. Syncing cloud...": "已保存在本机，正在同步云端……",
   "A new Quoted record will be created. Order, payment, Production, Installation and Warranty links are never copied.": "系统会建立一张新的已报价记录，绝不会复制订单、付款、生产、安装或保修关联。",
   "Quotation Number": "报价号码",
   "Quotation Status": "报价状态",
