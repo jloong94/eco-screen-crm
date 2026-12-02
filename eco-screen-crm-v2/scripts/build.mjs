@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -18,4 +19,6 @@ await writeFile("dist/src/env.js", `export const runtimeEnv = ${JSON.stringify({
 
 
 await build({entryPoints:['src/bootstrap.js'],bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:'dist/src/bootstrap.js',plugins:[{name:'runtime-env',setup(b){b.onLoad({filter:/[/\\]env\.js$/},()=>({contents:readFileSync('dist/src/env.js','utf8')}));}}]});
+const bundleVersion = createHash('sha256').update(readFileSync('dist/src/bootstrap.js')).digest('hex').slice(0, 12);
+await writeFile('dist/index.html', readFileSync('index.html', 'utf8').replace('src="./src/bootstrap.js"', `src="./src/bootstrap.js?v=${bundleVersion}"`));
 console.log('Build complete: dist/index.html');
