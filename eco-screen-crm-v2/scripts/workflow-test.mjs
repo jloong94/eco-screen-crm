@@ -538,8 +538,23 @@ const bothStoresQuoteSave = await saveQuote();
 assert(!bothStoresQuoteSave.ok && JSON.stringify(state.quotations) === beforeFailedSave
   && saveStatusElement.textContent.includes("not saved"),
   "A0: Save Quote must roll back and report failure when both durable browser stores are unavailable");
+const cloudOnlyQuoteSave = await saveQuote({
+  saveLocal: async () => ({ ok: false, reason: "Browser storage full" }),
+  syncCloud: async () => ({ ok: true, data: structuredClone(state.quotations) })
+});
+assert(cloudOnlyQuoteSave.ok && cloudOnlyQuoteSave.cloudOk && cloudOnlyQuoteSave.localSaved === false
+  && state.quotations[0].remark === "Unsaved edit",
+"A0: Save Quote must accept a cloud-confirmed edit when both browser stores are full");
+const beforeUnconfirmedCloudEdit = JSON.stringify(state.quotations);
+state.currentQuote.remark = "Unconfirmed edit";
+const unconfirmedCloudQuoteSave = await saveQuote({
+  saveLocal: async () => ({ ok: false, reason: "Browser storage full" }),
+  syncCloud: async () => ({ ok: true, data: [] })
+});
+assert(!unconfirmedCloudQuoteSave.ok && JSON.stringify(state.quotations) === beforeUnconfirmedCloudEdit,
+"A0: Save Quote must roll back an edit absent from the cloud response");
 const bothStoresFailed = await updateQuotationStatus(quotaQuote.id, "follow_up");
-assert(!bothStoresFailed.ok && JSON.stringify(state.quotations) === beforeFailedSave,
+assert(!bothStoresFailed.ok && JSON.stringify(state.quotations) === beforeUnconfirmedCloudEdit,
   "A0: when browser cache and recovery storage both fail, quotation status must roll back");
 document.querySelector = originalQuerySelector;
 state.currentQuote = null;

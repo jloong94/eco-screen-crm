@@ -248,6 +248,7 @@ const zh = {
   "Copy remarks": "复制备注",
   "Saving duplicate locally...": "正在本机保存复制报价...",
   "Browser storage is full. Saving duplicate to cloud...": "手机储存空间已满，正在将复制报价保存到云端……",
+  "browser storage is full. Saving to cloud...": "手机储存空间已满，正在保存到云端……",
   "saved locally. Syncing cloud...": "已保存在本机，正在同步云端……",
   "A new Quoted record will be created. Order, payment, Production, Installation and Warranty links are never copied.": "系统会建立一张新的已报价记录，绝不会复制订单、付款、生产、安装或保修关联。",
   "Quotation Number": "报价号码",

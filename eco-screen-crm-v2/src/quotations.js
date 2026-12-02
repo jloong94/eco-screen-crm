@@ -658,7 +658,7 @@ export async function duplicateQuotation(sourceQuotationId, values = {}, options
   }
 }
 
-export async function saveQuote() {
+export async function saveQuote(options = {}) {
   const quote = ensureCurrentQuote();
   const displayNo = String(document.querySelector("#quoteNumber")?.value || getQuotationDisplayNo(quote)).trim();
   quote.quoteNumber = displayNo;
@@ -688,10 +688,22 @@ export async function saveQuote() {
     ? state.quotations.map((row) => row.id === snapshot.id ? snapshot : row)
     : [snapshot, ...state.quotations];
   const saveStatus = document.querySelector("#saveStatus");
-  const localSave = await persistQuotationStatusLocally();
+  const localSave = await (options.saveLocal || persistQuotationStatusLocally)();
   if (!localSave.ok) {
+    saveStatus.textContent = `${t("Save Quote")} ${getQuotationDisplayNo(snapshot)} - ${t("browser storage is full. Saving to cloud...")}`;
+    let cloudResult;
+    try { cloudResult = await (options.syncCloud || (() => syncCollectionNow("quotations")))(); }
+    catch (error) { cloudResult = { ok: false, reason: error.message || "Cloud sync failed." }; }
+    const savedRow = cloudResult.data?.find((row) => String(row.id || "") === String(snapshot.id || ""));
+    if (cloudResult.ok && savedRow?.updatedAt === snapshot.updatedAt
+      && savedRow.status === snapshot.status && savedRow.projectName === snapshot.projectName
+      && savedRow.siteAddress === snapshot.siteAddress && JSON.stringify(savedRow.items) === JSON.stringify(snapshot.items)) {
+      saveStatus.textContent = `${t("Save Quote")} ${getQuotationDisplayNo(snapshot)} - saved to cloud. Browser cache is full; refresh to reload it.`;
+      renderQuotationList();
+      return { ok: true, localSaved: false, cloudOk: true, localCacheFull: true, message: saveStatus.textContent };
+    }
     state.quotations = previousQuotations;
-    saveStatus.textContent = `${t("Save Quote")} ${getQuotationDisplayNo(snapshot)} - not saved: ${localSave.reason}`;
+    saveStatus.textContent = `${t("Save Quote")} ${getQuotationDisplayNo(snapshot)} - not saved: browser storage failed; cloud sync failed: ${cloudResult.reason || "Edited quotation was not confirmed in cloud."}`;
     renderQuotationList();
     return { ok: false, localSaved: false, message: saveStatus.textContent };
   }
